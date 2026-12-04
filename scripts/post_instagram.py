@@ -304,6 +304,14 @@ def publish(path: Path, caption: str) -> str:
 
 def prepare(args, config: dict, history: list[dict], today: dt.date) -> dict | None:
     topic = pick_topic(today, args.topic)
+    if not args.topic and not list_media(topic):
+        # Today's topic has no photos yet: use the next topic that does.
+        start = TOPIC_ORDER.index(topic)
+        for t in TOPIC_ORDER[start:] + TOPIC_ORDER[:start]:
+            if list_media(t):
+                print(f"No media in media/{topic}/; using {t} instead.")
+                topic = t
+                break
     media = pick_media(topic, history)
     keyword = keyword_from_filename(config, topic, media) or pick_keyword(config, topic, history)
     cta = pick_cta(config, history)
