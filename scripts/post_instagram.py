@@ -9,10 +9,17 @@ Each run builds one post:
   * CTA       - rotates through config ctas
 then publishes it with the Instagram Graph API.
 
+Photos get the salon logo (assets/logo.png) stamped in the bottom-right
+corner; the watermarked copy is saved to posted/ and the original is untouched.
+
 Usage:
-  python scripts/post_instagram.py --dry-run          # print the post, publish nothing
-  python scripts/post_instagram.py                    # publish for real
-  python scripts/post_instagram.py --topic perm       # force a topic
+  python scripts/post_instagram.py --dry-run          # preview only, publish nothing
+  python scripts/post_instagram.py prepare            # build post -> state/pending.json
+  python scripts/post_instagram.py publish            # publish state/pending.json
+  python scripts/post_instagram.py prepare --topic perm   # force a topic
+
+In GitHub Actions, the workflow runs `prepare`, pushes the watermarked photo so
+it has a public URL, then runs `publish`.
 
 Environment variables (set as GitHub Actions secrets):
   ANTHROPIC_API_KEY      - Claude API key, for writing captions
@@ -39,7 +46,10 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config" / "salon.json"
 HISTORY_PATH = ROOT / "state" / "history.json"
+PENDING_PATH = ROOT / "state" / "pending.json"
 MEDIA_DIR = ROOT / "media"
+POSTED_DIR = ROOT / "posted"
+LOGO_PATH = ROOT / "assets" / "logo.png"
 
 GRAPH_API = "https://graph.facebook.com/v23.0"
 CLAUDE_MODEL = "claude-opus-5-5"
@@ -207,6 +217,33 @@ def build_caption(config: dict, hook: str, body: str, keyword: str, cta: str) ->
     return f"{hook}\n\n{body}\n\n👉 {cta}\n\n{' '.join(tags[:30])}"
 
 
+# ---------------------------------------------------------------- watermark
+
+LOGO_SCALE = 0.16    # logo width as a share of the photo's shorter side
+LOGO_MARGIN = 0.035  # gap from the edges as a share of the shorter side
+LOGO_OPACITY = 0.92
+
+
+def watermark(src: Path, dest: Path) -> Path:
+    """Save a copy of `src` with the logo in the bottom-right corner."""
+    from PIL import Image, ImageOps
+
+    photo = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    logo = Image.open(LOGO_PATH).convert("RGBA")
+    short = min(photo.size)
+    size = max(48, int(short * LOGO_SCALE))
+    logo = logo.resize((size, int(logo.height * size / logo.width)), Image.LANCZOS)
+    if LOGO_OPACITY < 1:
+        alpha = logo.getchannel("A").point(lambda a: int(a * LOGO_OPACITY))
+        logo.putalpha(alpha)
+    margin = int(short * LOGO_MARGIN)
+    pos = (photo.width - logo.width - margin, photo.height - logo.height - margin)
+    photo.paste(logo, pos, logo)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    photo.save(dest, "JPEG", quality=92)
+    return dest
+
+
 # ---------------------------------------------------------------- Instagram
 
 def media_url(path: Path) -> str:
@@ -252,28 +289,7 @@ def publish(path: Path, caption: str) -> str:
 
 # ---------------------------------------------------------------- main
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dry-run", action="store_true", help="build the post but do not publish")
-    ap.add_argument("--topic", choices=TOPIC_ORDER, help="force a topic instead of the daily rotation")
-    args = ap.parse_args()
-
-    config = load_config()
-    history = load_history()
-    today = dt.date.today()
-
-    if not args.dry_run:
-        problems = check_placeholders(config)
-        missing = [v for v in ("ANTHROPIC_API_KEY", "IG_USER_ID", "IG_ACCESS_TOKEN", "MEDIA_BASE_URL")
-                   if not os.environ.get(v)]
-        problems += [f"environment variable {v} is not set" for v in missing]
-        if any(h.get("date") == today.isoformat() and h.get("post_id") for h in history):
-            print(f"Already posted today ({today}); skipping.")
-            return 0
-        if problems:
-            print("Cannot publish:\n  - " + "\n  - ".join(problems), file=sys.stderr)
-            return 1
-
+def prepare(args, config: dict, history: list[dict], today: dt.date) -> dict | None:
     topic = pick_topic(today, args.topic)
     keyword = pick_keyword(config, topic, history)
     cta = pick_cta(config, history)
@@ -282,7 +298,11 @@ def main() -> int:
     if media is None:
         print(f"No JPEG/MP4/MOV files in media/{topic}/. Add some and try again.", file=sys.stderr)
         if not args.dry_run:
-            return 1
+            return None
+
+    post_media = media
+    if media is not None and media.suffix.lower() in IMAGE_EXT and LOGO_PATH.exists():
+        post_media = watermark(media, POSTED_DIR / f"{today.isoformat()}-{media.stem}.jpg")
 
     recent_hooks = [h["hook"] for h in history[-10:] if h.get("hook")]
     if os.environ.get("ANTHROPIC_API_KEY"):
@@ -296,28 +316,85 @@ def main() -> int:
     print(f"Topic:   {config['topics'][topic]['label']}")
     print(f"Keyword: {keyword}")
     print(f"Media:   {rel(media) if media else '(none)'}")
+    if post_media is not None and post_media != media:
+        print(f"Posted:  {rel(post_media)} (with logo)")
     print(f"Words:   {word_count(cap['body'])} (body)")
     print("-" * 60)
     print(caption)
     print("=" * 60)
 
-    if args.dry_run:
-        print("Dry run: nothing was published.")
-        return 0
-
-    post_id = publish(media, caption)
-    print(f"Published! Instagram media id: {post_id}")
-    history.append({
+    return {
         "date": today.isoformat(),
         "topic": topic,
         "keyword": keyword,
-        "media": rel(media),
+        "media": rel(media) if media else None,
+        "post_media": rel(post_media) if post_media else None,
         "hook": cap["hook"],
         "cta": cta,
-        "post_id": post_id,
-    })
-    save_history(history)
-    return 0
+        "caption": caption,
+    }
+
+
+def preflight(config: dict, history: list[dict], today: dt.date) -> int | None:
+    problems = check_placeholders(config)
+    missing = [v for v in ("ANTHROPIC_API_KEY", "IG_USER_ID", "IG_ACCESS_TOKEN") if not os.environ.get(v)]
+    problems += [f"environment variable {v} is not set" for v in missing]
+    if any(h.get("date") == today.isoformat() and h.get("post_id") for h in history):
+        print(f"Already posted today ({today}); skipping.")
+        return 0
+    if problems:
+        print("Cannot publish:\n  - " + "\n  - ".join(problems), file=sys.stderr)
+        return 1
+    return None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", nargs="?", choices=["prepare", "publish"],
+                    help="prepare: build the post; publish: post state/pending.json")
+    ap.add_argument("--dry-run", action="store_true", help="build and print the post, publish nothing")
+    ap.add_argument("--topic", choices=TOPIC_ORDER, help="force a topic instead of the daily rotation")
+    args = ap.parse_args()
+
+    config = load_config()
+    history = load_history()
+    today = dt.date.today()
+
+    if args.dry_run:
+        prepare(args, config, history, today)
+        print("Dry run: nothing was published.")
+        return 0
+
+    if args.step == "prepare":
+        stop = preflight(config, history, today)
+        if stop is not None:
+            return stop
+        post = prepare(args, config, history, today)
+        if post is None:
+            return 1
+        PENDING_PATH.write_text(json.dumps(post, indent=2, ensure_ascii=False) + "\n")
+        print(f"Saved {rel(PENDING_PATH)}; run 'publish' once {post['post_media']} is online.")
+        return 0
+
+    if args.step == "publish":
+        if not PENDING_PATH.exists():
+            print("Nothing to publish (state/pending.json not found).")
+            return 0
+        if not os.environ.get("MEDIA_BASE_URL"):
+            print("MEDIA_BASE_URL is not set.", file=sys.stderr)
+            return 1
+        post = json.loads(PENDING_PATH.read_text())
+        post_id = publish(ROOT / post["post_media"], post["caption"])
+        print(f"Published! Instagram media id: {post_id}")
+        post.pop("caption")
+        post["post_id"] = post_id
+        history.append(post)
+        save_history(history)
+        PENDING_PATH.unlink()
+        return 0
+
+    ap.print_help()
+    return 1
 
 
 if __name__ == "__main__":

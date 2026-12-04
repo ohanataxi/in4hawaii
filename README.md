@@ -9,6 +9,7 @@ A GitHub Actions job posts to Instagram once a day at **9:23 AM Hawaii time**. E
 | **~100 words** | Written fresh by Claude around the keyword, with one useful tip |
 | **Image or video** | Next unused file in `media/haircut/`, `media/haircolor/` or `media/perm/` |
 | **CTA** | Rotates through the `ctas` list in `config/salon.json`, plus hashtags |
+| **Logo** | `assets/logo.png` is stamped in the bottom-right corner of every photo (your originals are left untouched; the stamped copy is saved in `posted/`) |
 
 ## One-time setup
 
@@ -50,6 +51,8 @@ In the repository, go to **Settings → Secrets and variables → Actions → Ne
 Go to **Actions → Daily Instagram post → Run workflow**. Keep **Preview only** ticked and check the log for the caption. Untick it to publish a real post. After that, it runs by itself every day.
 
 ## Day-to-day
+
+- **Change the logo:** replace `assets/logo.png` (a PNG with a transparent background, at least 400 px wide, looks sharpest). Size, margin and opacity are the `LOGO_*` settings near the top of `scripts/post_instagram.py`.
 
 - **Change the time:** edit the `cron` line in `.github/workflows/daily-instagram.yml` (it's in UTC; Hawaii is UTC−10).
 - **Pause posting:** Actions → Daily Instagram post → ⋯ → Disable workflow.

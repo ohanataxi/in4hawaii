@@ -36,31 +36,46 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Build and publish post
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Preview only
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TZ: Pacific/Honolulu
+        run: python scripts/post_instagram.py --dry-run ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+
+      - name: Build post (caption + logo watermark)
+        if: github.event_name == 'schedule' || !inputs.dry_run
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          # Instagram downloads the photo/video from this public URL.
-          MEDIA_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
           TZ: Pacific/Honolulu
         run: |
-          ARGS=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
-            ARGS="$ARGS --dry-run"
+          python scripts/post_instagram.py prepare ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+          # Push the watermarked photo so Instagram can download it.
+          if [ -f state/pending.json ]; then
+            git add posted/ state/pending.json
+            git commit -m "Prepare Instagram post for $(date +%F)"
+            git push
           fi
-          if [ -n "${{ inputs.topic }}" ]; then
-            ARGS="$ARGS --topic ${{ inputs.topic }}"
-          fi
-          python scripts/post_instagram.py $ARGS
 
-      - name: Save posting history
-        if: success()
+      - name: Publish to Instagram
+        if: github.event_name == 'schedule' || !inputs.dry_run
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          TZ: Pacific/Honolulu
         run: |
+          # Instagram downloads the photo/video from this public URL.
+          export MEDIA_BASE_URL="https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)"
+          python scripts/post_instagram.py publish
           if [ -n "$(git status --porcelain state/)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add state/history.json
-            git commit -m "Record Instagram post for $(TZ=Pacific/Honolulu date +%F)"
+            git add -A state/
+            git commit -m "Record Instagram post for $(date +%F)"
             git push
           fi
