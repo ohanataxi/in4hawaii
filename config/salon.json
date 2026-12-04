@@ -1,0 +1,67 @@
+{
+  "salon_name": "YOUR SALON NAME",
+  "location": "Honolulu, Hawaii",
+  "booking_link": "https://YOUR-BOOKING-LINK",
+  "phone": "(808) 000-0000",
+  "instagram_handle": "@yoursalon",
+  "brand_voice": "Warm, friendly, aloha spirit. Professional but relaxed. Speak to locals and visitors.",
+  "language": "English",
+
+  "topics": {
+    "haircut": {
+      "label": "Haircut",
+      "keywords": [
+        "layered haircut",
+        "bob haircut",
+        "men's fade",
+        "pixie cut",
+        "curtain bangs",
+        "kids haircut",
+        "trim for healthy ends",
+        "textured shag"
+      ]
+    },
+    "haircolor": {
+      "label": "Hair Color",
+      "keywords": [
+        "balayage",
+        "highlights",
+        "gray coverage",
+        "root touch-up",
+        "sun-kissed blonde",
+        "brunette gloss",
+        "color correction",
+        "toner refresh"
+      ]
+    },
+    "perm": {
+      "label": "Perm",
+      "keywords": [
+        "digital perm",
+        "beach wave perm",
+        "men's perm",
+        "volume perm",
+        "body wave",
+        "root perm",
+        "spiral perm",
+        "perm aftercare"
+      ]
+    }
+  },
+
+  "ctas": [
+    "Book your appointment today — link in bio!",
+    "Call {phone} or tap the link in bio to book.",
+    "DM us to reserve your spot this week!",
+    "Ready for a change? Book online — link in bio.",
+    "Walk-ins welcome, but booking guarantees your time. Link in bio!"
+  ],
+
+  "hashtags": [
+    "#hawaiihair",
+    "#honolulusalon",
+    "#oahuhairstylist",
+    "#hairsalon",
+    "#hairgoals"
+  ]
+}
