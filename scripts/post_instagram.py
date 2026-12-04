@@ -102,6 +102,19 @@ def pick_keyword(config: dict, topic: str, history: list[dict]) -> str:
     return keywords[count_for(history, topic) % len(keywords)]
 
 
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower().replace("'", "").replace("’", "")).strip("-")
+
+
+def keyword_from_filename(config: dict, topic: str, media: Path | None) -> str | None:
+    """A photo named e.g. 'bob-haircut-01.jpg' gets the keyword 'bob haircut'."""
+    if media is None:
+        return None
+    name = slug(media.stem)
+    matches = [k for k in config["topics"][topic]["keywords"] if slug(k) in name]
+    return max(matches, key=len) if matches else None
+
+
 def pick_cta(config: dict, history: list[dict]) -> str:
     ctas = config["ctas"]
     return ctas[len(history) % len(ctas)].format(phone=config.get("phone", ""))
@@ -291,9 +304,9 @@ def publish(path: Path, caption: str) -> str:
 
 def prepare(args, config: dict, history: list[dict], today: dt.date) -> dict | None:
     topic = pick_topic(today, args.topic)
-    keyword = pick_keyword(config, topic, history)
-    cta = pick_cta(config, history)
     media = pick_media(topic, history)
+    keyword = keyword_from_filename(config, topic, media) or pick_keyword(config, topic, history)
+    cta = pick_cta(config, history)
 
     if media is None:
         print(f"No JPEG/MP4/MOV files in media/{topic}/. Add some and try again.", file=sys.stderr)

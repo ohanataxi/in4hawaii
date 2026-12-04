@@ -23,7 +23,7 @@ Put files in the matching folder:
 - `media/haircolor/`
 - `media/perm/`
 
-Photos must be **.jpg / .jpeg** (Instagram's API rejects PNG/HEIC). Videos must be **.mp4 / .mov** and are posted as Reels (3–90 seconds, vertical 9:16 works best). Each file is reused only after every other file in its folder has been posted. Aim for at least 10 per folder.
+Photos must be **.jpg / .jpeg** (Instagram's API rejects PNG/HEIC). Videos must be **.mp4 / .mov** and are posted as Reels (3–90 seconds, vertical 9:16 works best). **Tip:** start a file name with one of the topic's keywords (e.g. `bob-haircut-01.jpg`, `balayage-02.jpg`) and that day's caption will use that keyword, so the words match the picture. Each file is reused only after every other file in its folder has been posted. Aim for at least 10 per folder.
 
 > This repository is public, and Instagram downloads the media from its public GitHub link. Only add photos you have the client's permission to share.
 
