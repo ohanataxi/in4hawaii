@@ -13,7 +13,7 @@ on:
       topic:
         description: "Force a topic (leave blank for daily rotation)"
         type: choice
-        options: ["", haircut, haircolor, perm]
+        options: ["", haircut, haircolor, perm, treatment]
         default: ""
 
 permissions:

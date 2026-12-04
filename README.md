@@ -4,12 +4,12 @@ A GitHub Actions job posts to Instagram once a day at **9:23 AM Hawaii time**. E
 
 | Part | Where it comes from |
 |---|---|
-| **Topic** | Rotates daily: Haircut → Hair Color → Perm |
+| **Topic** | Rotates daily: Haircut → Hair Color → Perm → Hair Treatment |
 | **Keyword** | Next keyword in that topic's list in `config/salon.json` |
 | **~100 words** | Written fresh by Claude around the keyword, with one useful tip |
-| **Image or video** | Next unused file in `media/haircut/`, `media/haircolor/` or `media/perm/` |
+| **Image or video** | Next unused file in `media/haircut/`, `media/haircolor/`, `media/perm/` or `media/treatment/` |
 | **CTA** | Rotates through the `ctas` list in `config/salon.json`, plus hashtags |
-| **Logo** | `assets/logo.png` is stamped in the bottom-right corner of every photo (your originals are left untouched; the stamped copy is saved in `posted/`) |
+| **Logo** | `assets/logo.png` is stamped in the bottom-right corner of every photo (your originals are left untouched; the stamped copy is saved in `posted/`). Images with `branded` in the file name already have the logo and are posted as-is. |
 
 ## One-time setup
 
@@ -22,6 +22,7 @@ Put files in the matching folder:
 - `media/haircut/`
 - `media/haircolor/`
 - `media/perm/`
+- `media/treatment/`
 
 Photos must be **.jpg / .jpeg** (Instagram's API rejects PNG/HEIC). Videos must be **.mp4 / .mov** and are posted as Reels (3–90 seconds, vertical 9:16 works best). **Tip:** start a file name with one of the topic's keywords (e.g. `bob-haircut-01.jpg`, `balayage-02.jpg`) and that day's caption will use that keyword, so the words match the picture. Each file is reused only after every other file in its folder has been posted. Aim for at least 10 per folder.
 

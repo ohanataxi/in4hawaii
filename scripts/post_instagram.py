@@ -2,7 +2,7 @@
 """Daily Instagram post for the hair salon.
 
 Each run builds one post:
-  * topic     - rotates Haircut -> Hair Color -> Perm by day
+  * topic     - rotates Haircut -> Hair Color -> Perm -> Hair Treatment by day
   * keyword   - rotates through that topic's keyword list (config/salon.json)
   * caption   - ~100 words written by Claude around the keyword
   * media     - next unused image/video from media/<topic>/
@@ -53,7 +53,7 @@ LOGO_PATH = ROOT / "assets" / "logo.png"
 
 GRAPH_API = "https://graph.facebook.com/v23.0"
 CLAUDE_MODEL = "claude-opus-5-5"
-TOPIC_ORDER = ["haircut", "haircolor", "perm"]
+TOPIC_ORDER = ["haircut", "haircolor", "perm", "treatment"]
 IMAGE_EXT = {".jpg", ".jpeg"}  # Instagram API only accepts JPEG images
 VIDEO_EXT = {".mp4", ".mov"}
 TARGET_WORDS = 100
@@ -322,7 +322,9 @@ def prepare(args, config: dict, history: list[dict], today: dt.date) -> dict | N
             return None
 
     post_media = media
-    if media is not None and media.suffix.lower() in IMAGE_EXT and LOGO_PATH.exists():
+    # Files with "branded" in the name already carry the logo: don't stamp them twice.
+    if (media is not None and media.suffix.lower() in IMAGE_EXT and LOGO_PATH.exists()
+            and "branded" not in media.stem.lower()):
         post_media = watermark(media, POSTED_DIR / f"{today.isoformat()}-{media.stem}.jpg")
 
     recent_hooks = [h["hook"] for h in history[-10:] if h.get("hook")]
