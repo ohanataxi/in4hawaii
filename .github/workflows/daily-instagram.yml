@@ -1,9 +1,10 @@
 name: Daily Instagram post
 
 on:
-  schedule:
-    # 19:23 UTC = 9:23 AM Hawaii time (HST, UTC-10, no daylight saving)
-    - cron: "23 19 * * *"
+  # Daily schedule turned off on 2026-12-08 at the owner's request.
+  # To turn it back on, uncomment the two lines below.
+  # schedule:
+  #   - cron: "23 19 * * *"   # 19:23 UTC = 9:23 AM Hawaii time
   workflow_dispatch:
     inputs:
       dry_run:
